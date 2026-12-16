@@ -22,8 +22,9 @@ Route::prefix('api')->group(function () {
     Route::middleware(['auth', 'cache.headers:private;no_store'])->group(function () {
         Route::post('/auth/logout', [SessionController::class, 'logout']);
         Route::post('/checkout', [OrderController::class, 'checkout'])->middleware('throttle:30,1');
+        Route::get('/checkout/{requestId}', [OrderController::class, 'status'])->whereUuid('requestId');
         Route::get('/orders', [OrderController::class, 'index']);
-        Route::get('/orders/{id}', [OrderController::class, 'show'])->whereNumber('id');
+        Route::get('/orders/{id}', [OrderController::class, 'show'])->where('id', '[1-9][0-9]{0,17}');
     });
 });
 

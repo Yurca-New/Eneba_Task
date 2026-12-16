@@ -22,7 +22,15 @@ class SessionController extends Controller
 
         return $request->validate([
             'email' => 'required|string|email|max:254'.($register ? '|unique:users' : ''),
-            'password' => 'required|string|max:72'.($register ? '|min:8' : ''),
+            'password' => [
+                'bail', 'required', 'string', $register ? 'min:8' : 'min:1',
+                function (string $attribute, string $value, \Closure $fail): void {
+                    // Bcrypt's input limit is measured in bytes, not Unicode characters.
+                    if (strlen($value) > 72 || str_contains($value, "\0")) {
+                        $fail('Use a password of up to 72 bytes without null characters.');
+                    }
+                },
+            ],
         ] + ($register ? ['name' => 'required|string|max:64'] : []));
     }
 

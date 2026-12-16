@@ -23,6 +23,14 @@ class OrderController extends Controller
         return ['id' => $id];
     }
 
+    public function status(Request $request, string $requestId): array
+    {
+        $id = DB::table('orders')->where('user_id', $request->user()->id)
+            ->where('request_id', $requestId)->value('id');
+
+        return ['id' => $id];
+    }
+
     public function index(Request $request): array
     {
         $orders = DB::table('orders')->where('user_id', $request->user()->id)->orderByDesc('id')

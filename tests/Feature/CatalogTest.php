@@ -40,6 +40,6 @@ class CatalogTest extends TestCase
         $this->postJson('/api/cart/quote', ['ids' => [$offers[1]['id']]])->assertJsonPath('total', 2149)->assertDontSee('DEMO-');
         DB::table('digital_keys')->where('offer_id', $offers[0]['id'])->delete();
         $this->getJson('/api/products/elden-ring')->assertJsonPath('price', 2149)->assertJsonPath('discount', 0);
-        $this->postJson('/api/cart/quote', ['ids' => [9999]])->assertJsonPath('lines.0.available',false);
+        $this->postJson('/api/cart/quote', ['ids' => [9999]])->assertJsonPath('lines.0.available', false);
     }
 }

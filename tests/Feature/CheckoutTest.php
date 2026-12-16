@@ -26,7 +26,10 @@ class CheckoutTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $payload = $this->payment();
+        $status = '/api/checkout/'.$payload['requestId'];
+        $this->getJson($status)->assertExactJson(['id' => null]);
         $id = $this->postJson('/api/checkout', $payload)->assertOk()->json('id');
+        $this->getJson($status)->assertExactJson(['id' => $id])->assertHeaderContains('Cache-Control', 'no-store');
         DB::table('offers')->update(['active' => false]);
         $this->seed();
         $payload['lines'] = array_reverse($payload['lines']);
@@ -40,6 +43,7 @@ class CheckoutTest extends TestCase
         $this->getJson("/api/orders/$id")->assertJsonPath('total', 3948)->assertJsonPath('lines.0.seller', 'Nova Keys')
             ->assertJsonCount(2, 'lines')->assertSee('DEMO-');
         $this->actingAs(User::factory()->create());
+        $this->getJson($status)->assertExactJson(['id' => null]);
         $this->getJson("/api/orders/$id")->assertNotFound()->assertDontSee('DEMO-');
         $this->getJson('/api/orders')->assertJsonCount(0, 'orders');
     }
@@ -64,6 +68,7 @@ class CheckoutTest extends TestCase
         $this->getJson('/api/orders')->assertUnauthorized();
         $this->getJson('/api/orders/1')->assertUnauthorized();
         $this->postJson('/api/checkout', [])->assertUnauthorized();
+        $this->getJson('/api/checkout/'.Str::uuid())->assertUnauthorized();
         $input = ['name' => 'Buyer', 'email' => 'Buyer@example.test', 'password' => Str::random(18)];
         $this->postJson('/api/auth/register', $input)->assertJsonPath('user.email', 'buyer@example.test')->assertDontSee($input['password']);
         $this->postJson('/api/auth/logout')->assertJsonPath('user', null);

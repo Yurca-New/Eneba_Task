@@ -1,41 +1,99 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CreditCard, Trash2 } from 'lucide-react';
 import { api, euro, Failure, useResource, type Quote } from '../api';
 import { Cover, Empty, Status } from '../ui';
 import { useShop } from '../shop';
 
-export default function Cart({ checkout = false }: { checkout?: boolean }) {
+function saveAttempt(key: string, value: string | null) {
+    try {
+        if (value) sessionStorage.setItem(key, value);
+        else sessionStorage.removeItem(key);
+    } catch {
+        /* Retry in memory when the browser blocks storage. */
+    }
+}
+
+export function CheckoutPage() {
+    const { user, cart } = useShop();
+    const key = 'keyarcade:payment:' + user!.id + ':' + [...cart].sort((a, b) => a - b).join(',');
+    return <CheckoutSession key={key} storageKey={key} />;
+}
+
+function CheckoutSession({ storageKey }: { storageKey: string }) {
+    // Read once per buyer and cart. Never resubmit a payment automatically on reload.
+    const [saved] = useState(() => {
+        try {
+            return sessionStorage.getItem(storageKey);
+        } catch {
+            return null;
+        }
+    });
+    if (saved && /^[a-f0-9-]{36}$/i.test(saved)) {
+        return <RecoverPayment storageKey={storageKey} requestId={saved} />;
+    }
+    return <Cart storageKey={storageKey} />;
+}
+
+function RecoverPayment({ storageKey, requestId }: { storageKey: string; requestId: string }) {
+    const { saveCart } = useShop();
+    const navigate = useNavigate();
+    const { data, ...state } = useResource<{ id: number | null }>('checkout/' + requestId);
+    useEffect(() => {
+        if (data?.id) {
+            saveAttempt(storageKey, null);
+            saveCart([]);
+            navigate('/orders/' + data.id, { replace: true });
+        }
+    }, [data, storageKey, saveCart, navigate]);
+    if (!data || data.id) return <Status {...state} />;
+    return <Cart storageKey={storageKey} initialId={requestId} />;
+}
+
+export default function Cart({
+    storageKey,
+    initialId = null,
+}: {
+    storageKey?: string;
+    initialId?: string | null;
+}) {
+    const checkout = !!storageKey;
     const { cart, saveCart } = useShop();
     const { data, ...state } = useResource<Quote>('cart/quote', { ids: cart });
     const navigate = useNavigate();
     const [busy, pending] = useState(false);
     const [error, showError] = useState('');
-    const attempt = useRef<string | null>(null);
+    const attempt = useRef<string | null>(initialId);
     if (!cart.length) return <Empty title="Your cart is empty" />;
     if (!data) return <Status {...state} />;
     const unavailable = data.lines.some((o) => !o.available);
     async function pay(outcome: 'success' | 'decline') {
-        if (!data || busy || unavailable) return;
+        if (!storageKey || !data || busy || unavailable) return;
         pending(true);
         showError('');
         const lines = data.lines.map(({ id, price }) => ({ id, price }));
         attempt.current ??= crypto.randomUUID();
+        if (outcome === 'success') saveAttempt(storageKey, attempt.current);
         try {
             const result = await api<{ id: number }>('checkout', {
                 requestId: attempt.current,
                 outcome,
                 lines,
             });
+            saveAttempt(storageKey, null);
             saveCart([]);
             navigate('/orders/' + result.id, { replace: true });
         } catch (e) {
-            if (e instanceof Failure && e.status < 500) {
+            if (e instanceof Failure && (e.status === 409 || e.status === 422)) {
                 attempt.current = null;
+                saveAttempt(storageKey, null);
                 showError(e.message);
                 if (e.status === 409) state.retry();
+            } else if (outcome === 'decline') {
+                attempt.current = null;
+                showError('Could not simulate the decline. Your cart is unchanged.');
             } else {
-                showError('Response interrupted. Retry this payment or check My orders before leaving.');
+                showError('Payment status unknown. Reload to check the order or retry this payment.');
             }
         } finally {
             pending(false);

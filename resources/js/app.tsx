@@ -12,18 +12,18 @@ import {
 } from 'react-router-dom';
 import { Gamepad2, Globe2, LogOut, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import { api, type Session, type User } from './api';
-import { readCart, Shop, useShop } from './shop';
+import { authChange, notifySessionChanged, readCart, Shop, useShop } from './shop';
 import { Empty, Status } from './ui';
 import Home from './pages/Home';
 import Store from './pages/Store';
 import ProductPage from './pages/ProductPage';
 import { Auth, OrderPage, Orders } from './pages/Account';
-import Cart from './pages/Cart';
+import Cart, { CheckoutPage } from './pages/Cart';
 import '@fontsource-variable/montserrat';
 import '../css/app.css';
 
 function Header() {
-    const { user, setUser, cart } = useShop();
+    const { user, cart } = useShop();
     const [expanded, expand] = useState<'menu' | 'search' | null>(null);
     const location = useLocation();
     const navigate = useNavigate();
@@ -40,6 +40,7 @@ function Header() {
     async function signOut() {
         try {
             await api('auth/logout', {});
+            notifySessionChanged();
             window.location.replace('/');
         } catch {
             setError('Could not sign out. Please try again.');
@@ -192,15 +193,41 @@ function App() {
         }
     }
     useEffect(() => {
+        let current: AbortController | undefined;
         function refresh() {
+            current?.abort();
+            const controller = new AbortController();
+            current = controller;
+            fail('');
             setUser(undefined);
-            api<Session>('me')
-                .then((data) => setUser(data.user))
-                .catch(() => fail('Cannot connect to the store.'));
+            api<Session>('me', undefined, controller.signal)
+                .then((data) => {
+                    if (!controller.signal.aborted) setUser(data.user);
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) fail('Cannot connect to the store.');
+                });
+        }
+        function synchronize(e: StorageEvent) {
+            if (e.key === authChange) refresh();
+            if (e.key === 'keyarcade:cart') update(readCart());
+        }
+        function restore(e: PageTransitionEvent) {
+            if (e.persisted) {
+                update(readCart());
+                refresh();
+            }
         }
         refresh();
         window.addEventListener('session-expired', refresh);
-        return () => window.removeEventListener('session-expired', refresh);
+        window.addEventListener('storage', synchronize);
+        window.addEventListener('pageshow', restore);
+        return () => {
+            current?.abort();
+            window.removeEventListener('session-expired', refresh);
+            window.removeEventListener('storage', synchronize);
+            window.removeEventListener('pageshow', restore);
+        };
     }, []);
     if (user === undefined) return <Status error={error} retry={() => location.reload()} />;
     return (
@@ -216,7 +243,7 @@ function App() {
                         path="/checkout"
                         element={
                             <Private>
-                                <Cart key="checkout" checkout />
+                                <CheckoutPage />
                             </Private>
                         }
                     />

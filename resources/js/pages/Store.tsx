@@ -15,6 +15,7 @@ type Results = {
 export default function Store() {
     const [params, set] = useSearchParams();
     const [open, toggle] = useState(false);
+    const [rangeError, setRangeError] = useState(false);
     const dialog = useRef<HTMLDialogElement>(null);
     const { data, ...state } = useResource<Results>('products?' + params);
     const q = params.get('q');
@@ -28,6 +29,13 @@ export default function Store() {
     function apply(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
+        const min = form.get('minCents');
+        const max = form.get('maxCents');
+        if (min && max && Number(min) > Number(max)) {
+            setRangeError(true);
+            return;
+        }
+        setRangeError(false);
         const next = new URLSearchParams();
         if (q) next.set('q', q);
         for (const [key, value] of form.entries()) {
@@ -63,7 +71,11 @@ export default function Store() {
                 <h3>Filters</h3>
                 <Link
                     to={q ? '/store?q=' + encodeURIComponent(q) : '/store'}
-                    onClick={() => dialog.current?.close()}
+                    onClick={(e) => {
+                        e.currentTarget.closest('form')?.reset();
+                        setRangeError(false);
+                        dialog.current?.close();
+                    }}
                     className="text-link"
                 >
                     Reset
@@ -97,12 +109,14 @@ export default function Store() {
                             min="0"
                             max="100000"
                             aria-label={i ? 'Maximum price' : 'Minimum price'}
+                            onChange={() => setRangeError(false)}
                             placeholder={i ? 'Max' : 'Min'}
                             defaultValue={params.has(v) ? Number(params.get(v)) / 100 : ''}
                         />
                     ))}
                 </div>
             </fieldset>
+            {rangeError && <p role="alert">Minimum price cannot exceed maximum price.</p>}
             <button className="primary w-full">Apply filters</button>
         </form>
     );
@@ -172,7 +186,14 @@ export default function Store() {
                     )}
                 </div>
             </div>
-            <dialog ref={dialog} onClose={() => toggle(false)} aria-label="Sort and filter">
+            <dialog
+                ref={dialog}
+                onClose={() => {
+                    toggle(false);
+                    setRangeError(false);
+                }}
+                aria-label="Sort and filter"
+            >
                 <button className="close" aria-label="Close filters" onClick={() => dialog.current?.close()}>
                     <X />
                 </button>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
@@ -10,13 +11,18 @@ use Tests\TestCase;
 
 class ConcurrentPaymentTest extends TestCase
 {
-    /** Use committed data and two real connections. Never change a non-test database. */
-    public function test_simultaneous_retries_and_competing_buyers(): void
+    // Both workers commit their changes outside the test process.
+    use DatabaseMigrations;
+
+    protected function beforeRefreshingDatabase(): void
     {
         if (DB::getDriverName() !== 'pgsql' || ! str_ends_with(DB::getDatabaseName(), '_test')) {
             $this->markTestSkipped('Requires a dedicated PostgreSQL database ending in _test.');
         }
-        $this->artisan('migrate')->assertSuccessful();
+    }
+
+    public function test_simultaneous_retries_and_competing_buyers(): void
+    {
         $this->seed();
         $first = User::factory()->create();
         $second = User::factory()->create();

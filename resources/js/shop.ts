@@ -9,6 +9,16 @@ type ShopState = {
 };
 export const Shop = createContext<ShopState | null>(null);
 export const useShop = () => useContext(Shop)!;
+export const authChange = 'keyarcade:auth-change';
+
+export function notifySessionChanged() {
+    try {
+        localStorage.setItem(authChange, String(Date.now()));
+    } catch {
+        /* Other tabs will refresh on their next request. */
+    }
+}
+
 export function readCart(): number[] {
     try {
         const ids = JSON.parse(localStorage.getItem('keyarcade:cart') || '[]');

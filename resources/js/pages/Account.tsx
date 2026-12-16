@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, PackageCheck } from 'lucide-react';
 import { api, euro, useResource, type Session, type Order, type Receipt } from '../api';
-import { useShop } from '../shop';
+import { notifySessionChanged, useShop } from '../shop';
 import { Empty, Status } from '../ui';
 
 export function Auth({ register = false }: { register?: boolean }) {
@@ -22,6 +22,7 @@ export function Auth({ register = false }: { register?: boolean }) {
                 Object.fromEntries(new FormData(e.currentTarget)),
             );
             setUser(session.user);
+            notifySessionChanged();
             const to = state?.from;
             navigate(typeof to === 'string' && /^\/(checkout|orders(\/\d+)?)$/.test(to) ? to : '/', {
                 replace: true,

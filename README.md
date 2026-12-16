@@ -40,10 +40,11 @@ Open [the local store](http://127.0.0.1:8000). For hot reload, also run `npm run
 
 - **One origin.** React 19, TypeScript, React Router and Tailwind CSS share a Laravel 13 application. A single Blade view loads Vite assets. Laravel serves JSON under `/api`, with session cookies and CSRF validation for writes. The client handles non-API page URLs.
 - **Discovery.** Banner, deals and new releases each make a separate request. The database supplies their text, destination and products. A failed block can be retried on its own. Filters, search, sort and page live in the URL.
-- **Search.** Title normalization and bounded word-level edit distance run in PHP before pagination. Exact matches rank above prefixes, substrings and misspellings. This is straightforward for 12 products. A larger inventory would need indexed search and database pagination.
+- **Search.** Title normalization and bounded word-level edit distance run in PHP before pagination. A swap of two adjacent letters, as in `elden rign`, counts as one mistake. Exact matches rank above prefixes, substrings and misspellings. This is straightforward for 12 products. A larger inventory would need indexed search and database pagination.
 - **Offers and stock.** An offer belongs to one game and one seller. Its inventory consists of unassigned digital keys. The card displays the lowest available price and the corresponding discount. The cart stores up to ten distinct offer IDs in local storage. Prices are integer euro cents.
 - **Checkout.** The server compares expected prices with current offers. A PostgreSQL transaction locks the buyer and takes offer locks in ascending order. It writes immutable line snapshots and links one key to each line. A failure rolls back the entire order. Identical retries reuse the order through a per-user request ID and payload hash. Conflicting reuse returns HTTP 409. A new purchase requires a new ID.
-- **Privacy.** Only the authenticated owner can retrieve a receipt. Order lists contain game names without codes. Logging out invalidates the session. Keys are non-redeemable demo strings. A real store would require secure key storage, verified payment events and account recovery.
+- **Interrupted payments.** The checkout tab remembers a pending request ID per account and cart. After a reload, it checks the server for an existing order. A completed purchase opens the receipt. An undelivered request can be retried explicitly with the original ID. If browser storage is disabled or the tab has been closed, check My orders before trying again.
+- **Privacy.** Only the authenticated owner can retrieve a receipt. Order lists contain game names without codes. Logging out invalidates the session and notifies other tabs to refresh their account state. Keys are non-redeemable demo strings. A real store would require secure key storage, verified payment events and account recovery.
 
 ## Checks
 
@@ -61,7 +62,7 @@ DB_CONNECTION=pgsql DB_DATABASE=keyarcade_test php artisan test
 
 In PowerShell, use `$env:DB_CONNECTION='pgsql'` and `$env:DB_DATABASE='keyarcade_test'` in a separate terminal before running `php artisan test`. Leave `DB_URL` unset. The locking test waits for two PHP workers to overlap in PostgreSQL before releasing the offer lock.
 
-Playwright expects a running application with its own seeded, disposable browser database. It creates demo users and spends demo inventory. Set `BASE_URL` to override `http://127.0.0.1:8000`. Tests cover two purchase paths, declines, seller selection, order persistence, independent section failures, filters and layout at 360, 390, 768 and 1280 pixels. Trace, video and screenshot recording are disabled on receipts.
+Playwright expects a running application with its own seeded, disposable browser database. It creates demo users and spends demo inventory. Set `BASE_URL` to override `http://127.0.0.1:8000`. Tests cover both purchase paths, declines, selection of a second seller, stock, interrupted payments, cross-tab logout, order persistence, independent section failures, filters and layout at 360, 390, 768 and 1280 pixels. Trace, video and screenshot recording are disabled on receipts.
 
 The [verification workflow](.github/workflows/verify.yml) runs the PHP suite on PostgreSQL, builds the production Docker image, starts Apache with a separate browser database and executes the Playwright journeys.
 
