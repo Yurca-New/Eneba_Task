@@ -70,6 +70,6 @@ class CheckoutTest extends TestCase
         $this->postJson('/api/auth/register', $input)->assertUnprocessable();
         $this->postJson('/api/auth/login', ['password' => 'wrong'] + $input)->assertUnprocessable();
         $this->postJson('/api/auth/login', $input)->assertOk();
-        $this->getJson('/api/orders')->assertOk();
+        $this->getJson('/api/orders')->assertOk()->assertHeaderContains('Cache-Control', 'no-store');
     }
 }

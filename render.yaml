@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: keyarcade-yurca
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: DB_URL
+        fromDatabase:
+          name: keyarcade-data
+          property: connectionString
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: APP_NAME
+        value: KeyArcade
+databases:
+  - name: keyarcade-data
+    plan: free
+    region: frankfurt
+    ipAllowList: []

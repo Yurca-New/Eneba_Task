@@ -19,7 +19,7 @@ Route::prefix('api')->group(function () {
         Route::post('/auth/register', [SessionController::class, 'register']);
         Route::post('/auth/login', [SessionController::class, 'login']);
     });
-    Route::middleware('auth')->group(function () {
+    Route::middleware(['auth', 'cache.headers:private;no_store'])->group(function () {
         Route::post('/auth/logout', [SessionController::class, 'logout']);
         Route::post('/checkout', [OrderController::class, 'checkout'])->middleware('throttle:30,1');
         Route::get('/orders', [OrderController::class, 'index']);
