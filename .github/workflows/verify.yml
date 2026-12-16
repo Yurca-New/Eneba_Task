@@ -53,4 +53,4 @@ jobs:
           npm run e2e
       - name: Inspect service errors
         if: failure()
-        run: docker logs demo --tail 60
+        run: if docker container inspect demo >/dev/null 2>&1; then docker logs demo --tail 60; fi
