@@ -60,7 +60,7 @@ class StorefrontEdgeCasesTest extends TestCase
         $this->getJson('/api/orders')->assertJsonPath('orders.0.games.0', 'Elden Ring')->assertDontSee('DEMO-');
         $this->getJson('/api/orders/'.$id)->assertOk()->assertHeaderContains('Cache-Control', 'no-store')
             ->assertJsonPath('lines.0.title', 'Elden Ring')->assertJsonPath('lines.0.seller', 'Nova Keys')
-            ->assertJsonPath('lines.0.price', 2149)->assertJsonPath('total',2149);
+            ->assertJsonPath('lines.0.price', 2149)->assertJsonPath('total', 2149);
         $this->getJson('/api/orders/999999999999999999999999')->assertNotFound();
     }
 }

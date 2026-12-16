@@ -36,6 +36,7 @@ jobs:
       - name: Test PHP and PostgreSQL on a dedicated database
         run: |
           docker build --target tests -t marketplace-tests .
+          docker run --rm marketplace-tests php vendor/bin/pint --test app routes bootstrap/app.php database tests
           docker run --rm --network host -e DB_HOST -e DB_USERNAME -e DB_PASSWORD -e DB_CONNECTION \
             -e APP_KEY="$(openssl rand -hex 16)" -e DB_DATABASE=keyarcade_test marketplace-tests
       - name: Boot production image with separate browser fixtures
@@ -49,8 +50,23 @@ jobs:
       - name: Run browser journeys
         run: |
           npm ci --ignore-scripts
+          npx prettier --single-quote --print-width 110 --tab-width 4 --check resources/js resources/css/app.css e2e tsconfig.json playwright.config.ts
           npx playwright install --with-deps chromium --only-shell
           npm run e2e
+      - name: Confirm paid items and their key assignments survive a restart
+        run: |
+          export PGPASSWORD="$DB_PASSWORD"
+          snapshot() {
+            psql -X -h 127.0.0.1 -U postgres -d keyarcade_browser -At -v ON_ERROR_STOP=1 \
+              -c 'SELECT i.order_id, i.id, k.id FROM order_items i LEFT JOIN digital_keys k ON k.order_item_id=i.id ORDER BY i.id'
+          }
+          before="$(snapshot)"
+          test -n "$before"
+          if grep -q '|$' <<<"$before"; then exit 1; fi
+          docker restart demo
+          curl --retry 20 --retry-delay 2 --retry-connrefused --fail http://127.0.0.1:8000/api/health
+          after="$(snapshot)"
+          test "$before" = "$after"
       - name: Inspect service errors
         if: failure()
         run: if docker container inspect demo >/dev/null 2>&1; then docker logs demo --tail 60; fi
