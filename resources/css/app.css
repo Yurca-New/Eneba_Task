@@ -1,0 +1,3 @@
+@import 'tailwindcss';
+@source '../js';
+body { background:#4618ac; color:white; }
