@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(function () {
@@ -11,6 +13,18 @@ Route::prefix('api')->group(function () {
     Route::get('/products', [CatalogController::class, 'index']);
     Route::get('/products/{slug}', [CatalogController::class, 'show']);
     Route::post('/cart/quote', [CatalogController::class, 'quote']);
+
+    Route::get('/me', [SessionController::class, 'current']);
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('/auth/register', [SessionController::class, 'register']);
+        Route::post('/auth/login', [SessionController::class, 'login']);
+    });
+    Route::middleware('auth')->group(function () {
+        Route::post('/auth/logout', [SessionController::class, 'logout']);
+        Route::post('/checkout', [OrderController::class, 'checkout'])->middleware('throttle:30,1');
+        Route::get('/orders', [OrderController::class, 'index']);
+        Route::get('/orders/{id}', [OrderController::class, 'show'])->whereNumber('id');
+    });
 });
 
 Route::view('/{path?}', 'app')->where('path', '^(?!api(?:/|$)).*');
