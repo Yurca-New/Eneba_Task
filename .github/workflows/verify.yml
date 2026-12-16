@@ -1,0 +1,56 @@
+name: Verify marketplace
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: keyarcade_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 4s --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: postgres
+      DB_PASSWORD: local-ci-only
+      DB_CONNECTION: pgsql
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test PHP and PostgreSQL on a dedicated database
+        run: |
+          docker build --target tests -t marketplace-tests .
+          docker run --rm --network host -e DB_HOST -e DB_USERNAME -e DB_PASSWORD -e DB_CONNECTION \
+            -e APP_KEY="$(openssl rand -hex 16)" -e DB_DATABASE=keyarcade_test marketplace-tests
+      - name: Boot production image with separate browser fixtures
+        run: |
+          PGPASSWORD="$DB_PASSWORD" createdb -h 127.0.0.1 -U postgres keyarcade_browser
+          docker build -t marketplace .
+          docker run -d --name demo --network host -e DB_HOST -e DB_USERNAME -e DB_PASSWORD \
+            -e APP_KEY="$(openssl rand -hex 16)" -e DB_DATABASE=keyarcade_browser \
+            -e APP_URL=http://127.0.0.1:8000 -e PORT=8000 marketplace
+          curl --retry 20 --retry-delay 2 --retry-connrefused --fail http://127.0.0.1:8000/api/health
+      - name: Run browser journeys
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium --only-shell
+          npm run e2e
+      - name: Inspect service errors
+        if: failure()
+        run: docker logs demo --tail 60
