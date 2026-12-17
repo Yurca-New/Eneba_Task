@@ -2,6 +2,10 @@
 
 [![Verify marketplace](https://github.com/Yurca-New/Eneba_Task/actions/workflows/verify.yml/badge.svg)](https://github.com/Yurca-New/Eneba_Task/actions/workflows/verify.yml)
 
+**[Open the live demo](https://keyarcade-yurca.onrender.com/)** · [Try a product page](https://keyarcade-yurca.onrender.com/product/elden-ring)
+
+The free Render service may take about a minute to wake up. The demo database is scheduled to expire on January 16, 2027. Use a fictional email address and a disposable password for checkout.
+
 KeyArcade is an independent digital game marketplace demo inspired by Eneba. Compare seller offers, carry a guest cart through registration and retrieve simulated game keys from a private receipt. No payments, real keys or card data are involved.
 
 ## Two-minute walkthrough
